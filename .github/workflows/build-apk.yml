@@ -22,27 +22,46 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Setup Gradle cache
+      - name: Setup Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
-      - name: Restore debug keystore and permissions
+      - name: Accept Android SDK licenses
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            chmod +x "$SDKMANAGER"
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Restore debug keystore
+        run: |
+          if [ ! -s debug.keystore ]; then
+            rm -f debug.keystore
+            if [ -s debug.keystore.base64 ]; then
               base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
-          chmod +x gradlew
+          if [ ! -s debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android \
+              -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: |
+          if [ -f gradlew ] && [ -s gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" --stacktrace
+          else
+            gradle :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" --stacktrace
+          fi
 
-      - name: Rename friendly APK copy
+      - name: Prepare APK for download
         run: cp app/build/outputs/apk/debug/app-debug.apk FactorYar.apk
 
       - name: Upload APK Artifact
@@ -59,5 +78,5 @@ jobs:
           gh release delete latest-apk --yes || true
           gh release create latest-apk FactorYar.apk \
             --title "فاکتور یار - فایل نصبی اندروید ۱۴+" \
-            --notes "فایل نصبی مستقیم اپلیکیشن فاکتور یار (نسخه آزمایشی)" \
+            --notes "فایل نصبی مستقیم اپلیکیشن فاکتور یار" \
             --prerelease
