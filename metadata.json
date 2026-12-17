@@ -1,0 +1,6 @@
+{
+  "name": "فاکتور یار",
+  "description": "اپلیکیشن آفلاین صدور فاکتور، مدیریت محصولات و مشتریان، فاکتور تجمیعی و گزارش‌گیری با تقویم شمسی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

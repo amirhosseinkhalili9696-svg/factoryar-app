@@ -1,11 +1,60 @@
-<div align="center">
+# فاکتور یار (FactorYar) — مزه‌باز
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+اپلیکیشن بومی اندروید (Native Android) ویژه **اندروید ۱۴ و بالاتر (`minSdk = 34`, `targetSdk = 36`)** برای صدور فاکتور، مدیریت محصولات و مشتریان، صدور فاکتور تجمیعی و گزارش‌گیری فروش به زبان فارسی (RTL کامل)، با تقویم شمسی (جلالی)، واحد پول ریال و کارکرد **کاملاً آفلاین و بدون نیاز به اینترنت یا کلید API**.
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## ویژگی‌های کلیدی
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **کاملاً آفلاین و محلی:** بدون نیاز به اینترنت، ثبت‌نام، ورود یا سرویس ابری؛ تمام داده‌ها روی گوشی و در پایگاه داده محلی **Room (SQLite + WAL)** ذخیره می‌شوند.
+- **طراحی روشن و تمام‌سفید (Light Theme):** بهینه‌سازی‌شده برای نمایشگرهای اندروید ۱۴+ با فونت فارسی **Vazirmatn** و جهت **RTL کامل**.
+- **دقت مالی کامل (`BigDecimal` + `Long`):**
+  - مقادیر اعشاری کالاها (`0.1`، `0.25`، `1.125`، `2.375` و ...) در کل چرخه ورودی، محاسبات، ادغام ردیف‌ها، فاکتور تجمیعی، خروجی چاپ، پشتیبان‌گیری و پایگاه داده (`TEXT NOT NULL` از طریق `TypeConverter`) با **`BigDecimal`** مدیریت می‌شوند و در هیچ مرحله‌ای به `Double` تبدیل نمی‌شوند.
+  - مبالغ ریالی از نوع عدد صحیح **`Long`** بوده و ضرب و جمع مبالغ با جلوگیری از سرریز (`longValueExact` و `Math.addExact`) و اعتبارسنجی ورودی‌ها (`NaN`، `Infinity`، صفر، منفی و محدودیت طول/اعشار) محافظت می‌شوند.
+- **واحدهای فروش:** کیلوگرم، گرم (قیمت‌گذاری بر اساس هر کیلوگرم و محاسبه دقیق `quantity * unitPrice / 1000` با گرد کردن یک‌مرحله‌ای `HALF_UP`) و عدد.
+- **فاکتور و فاکتور تجمیعی:** ادغام خودکار ردیف‌های هم‌قیمت، تفکیک ردیف‌های با قیمت متفاوت، شماره فاکتور افزایشی بدون استفاده مجدد از شماره‌های حذف‌شده، یادداشت قابل چاپ و یادداشت داخلی محرمانه.
+- **خروجی چاپی حرفه‌ای:** خروجی **PDF**، تصویر **PNG** با وضوح بالا (۳ برابر DPI)، اشتراک‌گذاری و چاپ مستقیم سیستم اندروید (`PrintManager`).
+- **پشتیبان‌گیری و بازیابی JSON:** پشتیبان خودکار و دستی همراه با پشتیبان ایمن پیش از بازیابی و سازگاری با فایل‌های پشتیبان نسخه ۱ و ۲.
 
-</div>
+---
+
+## معماری و فناوری‌ها
+
+- **زبان:** Kotlin
+- **رابط کاربری:** Jetpack Compose + Material 3
+- **معماری:** MVVM + Repository Pattern
+- **پایگاه داده:** Room (`version = 2` با `MIGRATION_1_2` غیرتخریبی و حفظ کامل داده‌ها)
+- **تست‌ها:** JUnit 4 + Robolectric + Compose UI Test
+
+### ساختار ماژول‌ها و بسته‌ها (`app/src/main/java/com/example`)
+
+- `core/util/` — محاسبات دقیق `BigDecimal` (`PriceCalculator`)، نرمال‌سازی و قالب‌بندی اعداد فارسی (`PersianNumberUtils`)، تقویم شمسی دقیق (`JalaliCalendar`)
+- `data/local/` — موجودیت‌ها، `TypeConverter`ها، DAOها و `FactorYarDatabase` (`MIGRATION_1_2`)
+- `data/repository/` — `FactorYarRepository`
+- `data/backup/` — `BackupManager` (نسخه اسکیما ۲ با پشتیبانی از نسخه ۱)
+- `data/export/` — `InvoiceDocumentRenderer` و `BrandLogoManager`
+- `ui/` — صفحات Compose، کامپوننت‌های مشترک، تم تمام‌سفید و `ViewModel`ها
+
+---
+
+## روش ساخت فایل نصبی APK
+
+این پروژه هیچ نیازی به کلید API، فایل `.env` یا سرویس‌های آنلاین ندارد:
+
+```bash
+# اجرای تمام تست‌های واحد و Robolectric
+./gradlew :app:testDebugUnitTest
+
+# ساخت APK نسخه Debug (امضاشده با debug.keystore)
+./gradlew :app:assembleDebug
+```
+
+مسیر فایل خروجی Debug APK:
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+برای ساخت نسخه Release امضاشده با کلید انتشار خودتان، متغیرهای محیطی `KEYSTORE_PATH`، `STORE_PASSWORD` و `KEY_PASSWORD` را تنظیم کرده و دستور زیر را اجرا کنید:
+```bash
+./gradlew :app:assembleRelease
+```
